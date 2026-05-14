@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerador de Briefing Premium</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"DM Sans"', 'sans-serif'],
+                        serif: ['"Playfair Display"', 'serif'],
+                    },
+                    colors: {
+                        primary: '#4F46E5', // Indigo 600
+                        primaryHover: '#4338CA', // Indigo 700
+                        bgLight: '#F9FAFB',
+                        bgDark: '#0F172A',
+                        surfaceLight: '#FFFFFF',
+                        surfaceDark: '#1E293B',
+                        borderLight: '#E5E7EB',
+                        borderDark: '#334155',
+                        textMain: '#111827',
+                        textMuted: '#6B7280',
+                        textMainDark: '#F8FAFC',
+                        textMutedDark: '#94A3B8',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Styles & Animations */
+        body {
+            background-color: theme('colors.bgLight');
+            color: theme('colors.textMain');
+            transition: background-color 0.4s ease, color 0.4s ease;
+        }
+
+        .dark body {
+            background-color: theme('colors.bgDark');
+            color: theme('colors.textMainDark');
+        }
+
+        /* Step Transitions */
+        .step-container {
+            display: none;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        
+        .step-container.active {
+            display: block;
+            animation: fadeSlideIn 0.5s forwards ease-out;
+        }
+
+        @keyframes fadeSlideIn {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Cards Hover & Active States */
+        .selectable-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 2px solid transparent;
+        }
+        
+        .selectable-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+
+        .selectable-card.selected {
+            border-color: theme('colors.primary');
+            background-color: rgba(79, 70, 229, 0.05);
+        }
+        
+        .dark .selectable-card.selected {
+            background-color: rgba(79, 70, 229, 0.15);
+        }
+
+        .selectable-card .check-icon {
+            transform: scale(0);
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .selectable-card.selected .check-icon {
+            transform: scale(1);
+            background-color: theme('colors.primary');
+            border-color: theme('colors.primary');
+        }
+
+        .selectable-card.selected .check-icon i {
+            opacity: 1;
+        }
+
+        /* Floating Labels */
+        .float-container {
+            position: relative;
+        }
+
+        .float-input {
+            width: 100%;
+            padding: 1rem 1rem 0.5rem;
+            border: 2px solid theme('colors.borderLight');
+            border-radius: 0.75rem;
+            background-color: theme('colors.surfaceLight');
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+            outline: none;
+            color: theme('colors.textMain');
+        }
+
+        .dark .float-input {
+            background-color: theme('colors.surfaceDark');
+            border-color: theme('colors.borderDark');
+            color: theme('colors.textMainDark');
+        }
+
+        .float-input:focus {
+            border-color: theme('colors.primary');
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        .float-label {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            background-color: theme('colors.surfaceLight');
+            padding: 0 0.25rem;
+            color: theme('colors.textMuted');
+            transition: all 0.3s ease;
+            pointer-events: none;
+        }
+
+        .dark .float-label {
+            background-color: theme('colors.surfaceDark');
+            color: theme('colors.textMutedDark');
+        }
+
+        .float-input:focus ~ .float-label,
+        .float-input:not(:placeholder-shown) ~ .float-label {
+            top: 0;
+            font-size: 0.75rem;
+            color: theme('colors.primary');
+        }
+
+        textarea.float-input ~ .float-label {
+            top: 1.5rem;
+        }
+        
+        textarea.float-input:focus ~ .float-label,
+        textarea.float-input:not(:placeholder-shown) ~ .float-label {
+            top: 0;
+        }
+
+        /* Color Picker Animation */
+        .color-picker-wrapper {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .color-picker-wrapper.open {
+            max-height: 200px;
+        }
+
+        /* Loading Spinner */
+        .loader {
+            border: 4px solid rgba(79, 70, 229, 0.2);
+            border-left-color: theme('colors.primary');
+            border-radius: 50%;
+            width: 48px;
+            height: 48px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Gradient Button */
+        .btn-gradient {
+            background: linear-gradient(135deg, theme('colors.primary') 0%, #818CF8 100%);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-gradient:hover {
+            box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.4);
+            transform: translateY(-2px);
+        }
+
+        /* Syntax Highlighting Light */
+        .highlight-title {
+            color: theme('colors.primary');
+            font-weight: bold;
+        }
+        
+        .dark .highlight-title {
+            color: #818CF8;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1; 
+            border-radius: 4px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569; 
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8; 
+        }
+
+        /* Theme Toggle Button */
+        .theme-toggle {
+            position: fixed;
+            top: 1.5rem;
+            right: 1.5rem;
+            z-index: 50;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: theme('colors.surfaceLight');
+            border: 1px solid theme('colors.borderLight');
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: theme('colors.textMain');
+        }
+
+        .dark .theme-toggle {
+            background-color: theme('colors.surfaceDark');
+            border-color: theme('colors.borderDark');
+            color: theme('colors.textMainDark');
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center pb-20 pt-10 px-4 sm:px-6">
+
+    <!-- Theme Toggle -->
+    <button id="theme-toggle-btn" class="theme-toggle" aria-label="Alternar tema claro/escuro">
+        <i class="fas fa-moon text-lg dark:hidden"></i>
+        <i class="fas fa-sun text-lg hidden dark:block text-yellow-400"></i>
+    </button>
+
+    <main class="w-full max-w-4xl bg-surfaceLight dark:bg-surfaceDark rounded-3xl shadow-xl border border-borderLight dark:border-borderDark overflow-hidden relative transition-colors duration-400">
+        
+        <!-- Header & Progress -->
+        <header class="p-6 md:p-8 border-b border-borderLight dark:border-borderDark" id="wizard-header">
+            <h1 class="font-serif text-3xl font-bold text-center mb-8">Gerador de Briefing <span class="text-primary">Premium</span></h1>
+            
+            <div class="relative">
+                <div class="overflow-hidden h-2 mb-4 text-xs flex rounded-full bg-gray-200 dark:bg-gray-700">
+                    <div id="progress-bar" style="width: 16.66%" class="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-primary transition-all duration-500 ease-in-out"></div>
+                </div>
+                <div class="flex justify-between text-xs font-medium text-textMuted dark:text-textMutedDark px-1" id="step-indicators">
+                    <span class="text-primary">Negócio</span>
+                    <span>Local</span>
+                    <span>Info</span>
+                    <span>Visual</span>
+                    <span>Contato</span>
+                    <span>Revisão</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- WIZARD CONTENT -->
+        <div class="p-6 md:p-10 min-h-[400px]">
+            
+            <!-- STEP 1: Tipo de Negócio -->
+            <section id="step-1" class="step-container active">
+                <h2 class="font-serif text-2xl font-semibold mb-2">Qual o seu tipo de negócio?</h2>
+                <p class="text-textMuted dark:text-textMutedDark mb-8">Selecione o ramo de atuação do seu estabelecimento.</p>
+                
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4" id="business-grid">
+                    <!-- Cards injected via JS -->
+                </div>
+            </section>
+
+            <!-- STEP 2: Localização -->
+            <section id="step-2" class="step-container">
+                <h2 class="font-serif text-2xl font-semibold mb-2">Onde você está localizado?</h2>
+                <p class="text-textMuted dark:text-textMutedDark mb-8">Essas informações ajudam no SEO local do seu site.</p>
+                
+                <div class="max-w-md mx-auto space-y-6">
+                    <div class="float-container">
+                        <select id="loc-state" class="float-input appearance-none bg-transparent">
+                            <option value="" disabled selected></option>
+                            <option value="AC">Acre</option><option value="AL">Alagoas</option><option value="AP">Amapá</option><option value="AM">Amazonas</option><option value="BA">Bahia</option><option value="CE">Ceará</option><option value="DF">Distrito Federal</option><option value="ES">Espírito Santo</option><option value="GO">Goiás</option><option value="MA">Maranhão</option><option value="MT">Mato Grosso</option><option value="MS">Mato Grosso do Sul</option><option value="MG">Minas Gerais</option><option value="PA">Pará</option><option value="PB">Paraíba</option><option value="PR">Paraná</option><option value="PE">Pernambuco</option><option value="PI">Piauí</option><option value="RJ">Rio de Janeiro</option><option value="RN">Rio Grande do Norte</option><option value="RS">Rio Grande do Sul</option><option value="RO">Rondônia</option><option value="RR">Roraima</option><option value="SC">Santa Catarina</option><option value="SP">São Paulo</option><option value="SE">Sergipe</option><option value="TO">Tocantins</option>
+                        </select>
+                        <label class="float-label">Estado *</label>
+                        <i class="fas fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-textMuted pointer-events-none"></i>
+                    </div>
+
+                    <div class="float-container">
+                        <input type="text" id="loc-city" class="float-input" placeholder=" ">
+                        <label class="float-label">Cidade (Opcional)</label>
+                    </div>
+
+                    <div id="maps-btn-container" class="mt-8 opacity-0 translate-y-4 transition-all duration-500 pointer-events-none flex justify-center">
+                        <button id="maps-btn" class="bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 border border-blue-200 dark:border-blue-800 px-6 py-3 rounded-xl font-medium hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors flex items-center gap-2">
+                            <i class="fas fa-map-marker-alt"></i> Buscar concorrentes no Maps
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 3: Informações do Negócio -->
+            <section id="step-3" class="step-container">
+                <h2 class="font-serif text-2xl font-semibold mb-2">Fale sobre o negócio</h2>
+                <p class="text-textMuted dark:text-textMutedDark mb-8">Como sua marca deve ser apresentada ao público.</p>
+                
+                <div class="max-w-2xl mx-auto">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <div class="float-container">
+                            <input type="text" id="info-name" class="float-input" placeholder=" " required>
+                            <label class="float-label">Nome do Estabelecimento *</label>
+                        </div>
+                        <div class="float-container">
+                            <input type="text" id="info-slogan" class="float-input" placeholder=" ">
+                            <label class="float-label">Frase de Efeito / Slogan (Opcional)</label>
+                        </div>
+                    </div>
+
+                    <div class="float-container mb-6">
+                        <input type="text" id="info-address" class="float-input" placeholder=" ">
+                        <label class="float-label">Endereço Completo da Loja (Opcional)</label>
+                    </div>
+
+                    <div class="float-container">
+                        <textarea id="info-text" class="float-input" placeholder=" " style="min-height: 120px;"></textarea>
+                        <label class="float-label">Detalhes, serviços, diferenciais... (Opcional)</label>
+                        <div class="absolute bottom-2 right-3 text-xs text-textMuted" id="text-counter">0 / 500</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 4: Identidade Visual -->
+            <section id="step-4" class="step-container">
+                <h2 class="font-serif text-2xl font-semibold mb-2">Identidade Visual</h2>
+                <p class="text-textMuted dark:text-textMutedDark mb-8">Defina a paleta de cores, imagens e o estilo do seu site.</p>
+                
+                <div class="space-y-10">
+                    <!-- Palettes -->
+                    <div>
+                        <h3 class="text-lg font-medium mb-4">1. Paleta de Cores</h3>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4" id="palette-grid">
+                            <!-- Injected via JS -->
+                        </div>
+                        
+                        <!-- Custom Palette -->
+                        <div class="mt-4 border border-borderLight dark:border-borderDark rounded-xl p-4 cursor-pointer hover:border-primary transition-colors" id="custom-palette-btn">
+                            <div class="flex items-center justify-between">
+                                <span class="font-medium">Criar Paleta Personalizada</span>
+                                <i class="fas fa-plus text-primary"></i>
+                            </div>
+                            <div class="color-picker-wrapper mt-4" id="custom-picker-area">
+                                <div class="flex gap-6 items-center">
+                                    <div>
+                                        <label class="block text-xs text-textMuted mb-1">Cor Primária</label>
+                                        <input type="color" id="color-primary" value="#4F46E5" class="w-12 h-12 rounded cursor-pointer border-0 p-0">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs text-textMuted mb-1">Cor Secundária</label>
+                                        <input type="color" id="color-secondary" value="#F43F5E" class="w-12 h-12 rounded cursor-pointer border-0 p-0">
+                                    </div>
+                                    <div class="ml-auto flex -space-x-2">
+                                        <div class="w-10 h-10 rounded-full border-2 border-surfaceLight dark:border-surfaceDark" id="preview-primary" style="background-color: #4F46E5;"></div>
+                                        <div class="w-10 h-10 rounded-full border-2 border-surfaceLight dark:border-surfaceDark" id="preview-secondary" style="background-color: #F43F5E;"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="border-borderLight dark:border-borderDark">
+
+                    <!-- Theme Selection -->
+                    <div>
+                        <h3 class="text-lg font-medium mb-4">2. Estilo do Site</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            
+                            <!-- Light Theme Card -->
+                            <div class="selectable-card rounded-2xl border border-borderLight dark:border-borderDark p-4 cursor-pointer relative overflow-hidden bg-white dark:bg-gray-800" data-theme="light">
+                                <div class="h-32 bg-gray-50 rounded-lg border border-gray-100 flex flex-col p-3 gap-2 mb-3">
+                                    <div class="w-full h-8 bg-white rounded shadow-sm border border-gray-50"></div>
+                                    <div class="flex gap-2 h-full">
+                                        <div class="w-1/3 bg-blue-50 rounded"></div>
+                                        <div class="w-2/3 bg-white rounded shadow-sm border border-gray-50"></div>
+                                    </div>
+                                </div>
+                                <h4 class="font-semibold">Tema Claro</h4>
+                                <p class="text-sm text-textMuted dark:text-textMutedDark mt-1">Visual limpo, arejado e iluminado.</p>
+                                <div class="absolute top-4 right-4 w-6 h-6 rounded-full border-2 border-gray-300 flex items-center justify-center check-icon">
+                                    <i class="fas fa-check text-xs text-white opacity-0 transition-opacity"></i>
+                                </div>
+                            </div>
+
+                            <!-- Dark Theme Card -->
+                            <div class="selectable-card rounded-2xl border border-borderLight dark:border-borderDark p-4 cursor-pointer relative overflow-hidden bg-gray-50 dark:bg-gray-900" data-theme="dark">
+                                <div class="h-32 bg-gray-900 rounded-lg border border-gray-800 flex flex-col p-3 gap-2 mb-3">
+                                    <div class="w-full h-8 bg-gray-800 rounded border border-gray-700"></div>
+                                    <div class="flex gap-2 h-full">
+                                        <div class="w-1/3 bg-indigo-900/50 rounded border border-indigo-800/30"></div>
+                                        <div class="w-2/3 bg-gray-800 rounded border border-gray-700"></div>
+                                    </div>
+                                </div>
+                                <h4 class="font-semibold">Tema Escuro</h4>
+                                <p class="text-sm text-textMuted dark:text-textMutedDark mt-1">Sofisticado, moderno e impactante.</p>
+                                <div class="absolute top-4 right-4 w-6 h-6 rounded-full border-2 border-gray-600 flex items-center justify-center check-icon">
+                                    <i class="fas fa-check text-xs text-white opacity-0 transition-opacity"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="border-borderLight dark:border-borderDark">
+
+                    <!-- Images Selection -->
+                    <div>
+                        <h3 class="text-lg font-medium mb-4">3. Imagens do Site (Até 100 links)</h3>
+                        <p class="text-sm text-textMuted dark:text-textMutedDark mb-4">Cole abaixo os links das imagens que a IA deve utilizar para ilustrar o seu site. Coloque <strong>um link por linha</strong>.</p>
+                        <div class="float-container">
+                            <textarea id="image-links" class="float-input" placeholder=" " style="min-height: 150px;"></textarea>
+                            <label class="float-label">Links das Imagens (Opcional)</label>
+                            <div class="absolute bottom-2 right-3 text-xs text-textMuted" id="links-counter">0 / 100 links</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 5: Contato e Redes -->
+            <section id="step-5" class="step-container">
+                <h2 class="font-serif text-2xl font-semibold mb-2">Presença Online</h2>
+                <p class="text-textMuted dark:text-textMutedDark mb-8">Onde seus clientes podem te encontrar.</p>
+                
+                <div class="max-w-xl mx-auto space-y-5">
+                    
+                    <div class="float-container">
+                        <input type="text" id="social-phone" class="float-input pl-12" placeholder=" " required>
+                        <label class="float-label left-12">WhatsApp / Telefone *</label>
+                        <i class="fab fa-whatsapp text-green-500 absolute left-4 top-1/2 -translate-y-1/2 text-xl"></i>
+                        <i class="fas fa-check-circle text-green-500 absolute right-4 top-1/2 -translate-y-1/2 opacity-0 transition-opacity" id="check-phone"></i>
+                    </div>
+
+                    <div class="float-container">
+                        <input type="url" id="social-web" class="float-input pl-12" placeholder=" ">
+                        <label class="float-label left-12">Endereço do Site (URL atual, opcional)</label>
+                        <i class="fas fa-globe text-blue-500 absolute left-4 top-1/2 -translate-y-1/2 text-xl"></i>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div class="float-container">
+                            <input type="text" id="social-ig" class="float-input pl-10" placeholder=" ">
+                            <label class="float-label left-10">@instagram</label>
+                            <i class="fab fa-instagram text-pink-500 absolute left-3 top-1/2 -translate-y-1/2 text-lg"></i>
+                        </div>
+                        <div class="float-container">
+                            <input type="text" id="social-tk" class="float-input pl-10" placeholder=" ">
+                            <label class="float-label left-10">@tiktok</label>
+                            <i class="fab fa-tiktok text-black dark:text-white absolute left-3 top-1/2 -translate-y-1/2 text-lg"></i>
+                        </div>
+                        <div class="float-container">
+                            <input type="text" id="social-fb" class="float-input pl-10" placeholder=" ">
+                            <label class="float-label left-10">/facebook</label>
+                            <i class="fab fa-facebook text-blue-600 absolute left-3 top-1/2 -translate-y-1/2 text-lg"></i>
+                        </div>
+                        <div class="float-container">
+                            <input type="text" id="social-yt" class="float-input pl-10" placeholder=" ">
+                            <label class="float-label left-10">/youtube</label>
+                            <i class="fab fa-youtube text-red-600 absolute left-3 top-1/2 -translate-y-1/2 text-lg"></i>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 6: Revisão -->
+            <section id="step-6" class="step-container">
+                <h2 class="font-serif text-2xl font-semibold mb-2">Revisão Final</h2>
+                <p class="text-textMuted dark:text-textMutedDark mb-8">Confira os dados antes de gerarmos seu briefing ultra detalhado.</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                    
+                    <!-- Card Negócio -->
+                    <div class="bg-gray-50 dark:bg-gray-800 p-5 rounded-2xl border border-borderLight dark:border-borderDark flex items-start gap-4 hover:shadow-md transition-shadow">
+                        <div class="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0 text-xl" id="rev-icon"></div>
+                        <div>
+                            <p class="text-xs text-textMuted dark:text-textMutedDark uppercase tracking-wider font-semibold">O Negócio</p>
+                            <p class="text-lg font-bold mt-1" id="rev-type">-</p>
+                            <p class="text-sm text-textMuted dark:text-textMutedDark flex items-center gap-1 mt-1">
+                                <i class="fas fa-map-marker-alt"></i> <span id="rev-loc">-</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Card Informações -->
+                    <div class="bg-gray-50 dark:bg-gray-800 p-5 rounded-2xl border border-borderLight dark:border-borderDark flex items-start gap-4 hover:shadow-md transition-shadow">
+                        <div class="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0"><i class="fas fa-info-circle text-xl"></i></div>
+                        <div>
+                            <p class="text-xs text-textMuted dark:text-textMutedDark uppercase tracking-wider font-semibold">Identidade</p>
+                            <p class="text-lg font-bold mt-1" id="rev-name">-</p>
+                            <p class="text-sm italic text-textMuted dark:text-textMutedDark mt-1" id="rev-slogan">-</p>
+                            <p class="text-sm text-textMuted dark:text-textMutedDark mt-1" id="rev-address"></p>
+                        </div>
+                    </div>
+
+                    <!-- Card Visual -->
+                    <div class="bg-gray-50 dark:bg-gray-800 p-5 rounded-2xl border border-borderLight dark:border-borderDark flex items-start gap-4 hover:shadow-md transition-shadow">
+                        <div class="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0"><i class="fas fa-palette text-xl"></i></div>
+                        <div class="w-full">
+                            <p class="text-xs text-textMuted dark:text-textMutedDark uppercase tracking-wider font-semibold">Aparência</p>
+                            <div class="flex items-center gap-3 mt-2">
+                                <div class="flex -space-x-2">
+                                    <div class="w-8 h-8 rounded-full border-2 border-white dark:border-gray-800" id="rev-color1"></div>
+                                    <div class="w-8 h-8 rounded-full border-2 border-white dark:border-gray-800" id="rev-color2"></div>
+                                </div>
+                                <span class="font-medium text-sm" id="rev-palette-name">-</span>
+                            </div>
+                            <p class="text-sm text-textMuted dark:text-textMutedDark mt-2 flex items-center gap-1">
+                                <i class="fas fa-desktop"></i> <span id="rev-theme">-</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Card Contato -->
+                    <div class="bg-gray-50 dark:bg-gray-800 p-5 rounded-2xl border border-borderLight dark:border-borderDark flex items-start gap-4 hover:shadow-md transition-shadow">
+                        <div class="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0"><i class="fas fa-address-book text-xl"></i></div>
+                        <div>
+                            <p class="text-xs text-textMuted dark:text-textMutedDark uppercase tracking-wider font-semibold">Contato</p>
+                            <p class="font-medium mt-1 flex items-center gap-2"><i class="fab fa-whatsapp text-green-500"></i> <span id="rev-phone">-</span></p>
+                            <p class="font-medium mt-1 flex items-center gap-2 text-sm text-blue-500" id="rev-web-p" style="display:none;"><i class="fas fa-globe"></i> <span id="rev-web">-</span></p>
+                            <div class="flex gap-2 mt-2 text-textMuted dark:text-textMutedDark text-sm" id="rev-socials">
+                                <!-- Social icons injected here -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card Imagens -->
+                    <div class="bg-gray-50 dark:bg-gray-800 p-5 rounded-2xl border border-borderLight dark:border-borderDark flex items-start gap-4 md:col-span-2 hover:shadow-md transition-shadow">
+                        <div class="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0"><i class="fas fa-images text-xl"></i></div>
+                        <div>
+                            <p class="text-xs text-textMuted dark:text-textMutedDark uppercase tracking-wider font-semibold">Banco de Imagens</p>
+                            <p class="text-sm font-medium mt-1" id="rev-images">Nenhuma imagem adicionada</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Call to Action -->
+                <div class="flex justify-center mt-10">
+                    <button id="generate-btn" class="btn-gradient text-white font-bold py-4 px-10 rounded-full text-lg shadow-lg flex items-center gap-3 animate-pulse hover:animate-none">
+                        <i class="fas fa-magic"></i> Gerar Super Prompt
+                    </button>
+                </div>
+            </section>
+
+            <!-- LOADING SCREEN -->
+            <section id="loading-screen" class="hidden flex-col items-center justify-center py-20 text-center">
+                <div class="loader mb-8"></div>
+                <h2 class="font-serif text-2xl font-bold mb-4">Mágica acontecendo...</h2>
+                <div class="w-64 h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden mb-4">
+                    <div id="loading-bar" class="h-full bg-primary w-0 transition-all duration-[5000ms] ease-linear"></div>
+                </div>
+                <p id="loading-text" class="text-textMuted dark:text-textMutedDark animate-pulse">Compilando arquitetura do site...</p>
+                <p class="text-xs text-gray-400 mt-6 max-w-xs">Nosso motor interno está organizando as diretrizes visuais e estruturais.</p>
+            </section>
+
+            <!-- RESULT SCREEN -->
+            <section id="result-screen" class="hidden">
+                <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+                    <div>
+                        <h2 class="font-serif text-2xl font-bold text-green-600 dark:text-green-400 flex items-center gap-2">
+                            <i class="fas fa-check-circle"></i> Prompt Gerado com Sucesso!
+                        </h2>
+                        <p class="text-sm text-textMuted dark:text-textMutedDark mt-1">Copie o texto abaixo e cole no ChatGPT, Claude ou Gemini.</p>
+                    </div>
+                    <div class="flex gap-3">
+                        <button id="restart-btn" class="px-4 py-2 border border-borderLight dark:border-borderDark rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors font-medium">
+                            Novo Briefing
+                        </button>
+                        <button id="copy-btn" class="px-4 py-2 bg-textMain text-surfaceLight dark:bg-primary dark:text-white rounded-lg hover:bg-gray-800 dark:hover:bg-primaryHover transition-colors font-medium flex items-center gap-2">
+                            <i class="fas fa-copy"></i> <span>Copiar Tudo</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="relative bg-gray-50 dark:bg-gray-900 border border-borderLight dark:border-borderDark rounded-xl overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-10 bg-gray-100 dark:bg-gray-800 border-b border-borderLight dark:border-borderDark flex items-center px-4 gap-2">
+                        <div class="w-3 h-3 rounded-full bg-red-400"></div>
+                        <div class="w-3 h-3 rounded-full bg-yellow-400"></div>
+                        <div class="w-3 h-3 rounded-full bg-green-400"></div>
+                        <span class="ml-2 text-xs font-mono text-gray-500">prompt_master.md</span>
+                    </div>
+                    <div id="result-text" class="p-6 pt-14 font-mono text-sm leading-relaxed h-[500px] overflow-y-auto whitespace-pre-wrap outline-none" contenteditable="true" spellcheck="false"></div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- Footer Navigation -->
+        <footer class="p-6 md:p-8 border-t border-borderLight dark:border-borderDark bg-gray-50 dark:bg-gray-800/50 flex justify-between" id="wizard-footer">
+            <button id="prev-btn" class="px-6 py-3 rounded-xl font-medium text-textMuted dark:text-textMutedDark hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors hidden">
+                <i class="fas fa-arrow-left mr-2"></i> Voltar
+            </button>
+            <button id="next-btn" class="ml-auto bg-primary text-white px-8 py-3 rounded-xl font-medium hover:bg-primaryHover transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                Próximo <i class="fas fa-arrow-right ml-2"></i>
+            </button>
+        </footer>
+    </main>
+
+    <script>
+        // --- DATA STRUCTURE ---
+        const businessTypes = [
+            { id: 'pizza', name: 'Pizzaria', icon: 'fa-pizza-slice' },
+            { id: 'burger', name: 'Hamburgueria', icon: 'fa-hamburger' },
+            { id: 'snack', name: 'Lanchonete', icon: 'fa-hotdog' },
+            { id: 'restaurant', name: 'Restaurante', icon: 'fa-utensils' },
+            { id: 'bakery', name: 'Padaria', icon: 'fa-bread-slice' },
+            { id: 'icecream', name: 'Sorveteria', icon: 'fa-ice-cream' },
+            { id: 'acai', name: 'Açaiteria', icon: 'fa-leaf' },
+            { id: 'market', name: 'Mercado', icon: 'fa-shopping-basket' },
+            { id: 'minimarket', name: 'Mini Mercado', icon: 'fa-shopping-cart' },
+            { id: 'pet', name: 'Pet Shop', icon: 'fa-paw' },
+            { id: 'barber', name: 'Barbearia', icon: 'fa-cut' },
+            { id: 'beauty', name: 'Salão de Beleza', icon: 'fa-spa' },
+            { id: 'clothes', name: 'Loja de Roupas', icon: 'fa-tshirt' },
+            { id: 'shoes', name: 'Loja de Calçados', icon: 'fa-shoe-prints' },
+            { id: 'stationery', name: 'Papelaria', icon: 'fa-pen-nib' },
+            { id: 'pharmacy', name: 'Farmácia', icon: 'fa-pills' },
+            { id: 'mechanic', name: 'Oficina Mecânica', icon: 'fa-wrench' },
+            { id: 'carwash', name: 'Lava Car', icon: 'fa-car-side' },
+            { id: 'convenience', name: 'Conveniência', icon: 'fa-store' },
+            { id: 'drinks', name: 'Distribuidora', icon: 'fa-beer' },
+            { id: 'phones', name: 'Loja de Celulares', icon: 'fa-mobile-alt' },
+            { id: 'techfix', name: 'Assistência Técnica', icon: 'fa-tools' },
+            { id: 'computer', name: 'Informática', icon: 'fa-laptop' },
+            { id: 'flowers', name: 'Floricultura', icon: 'fa-seedling' },
+            { id: 'gym', name: 'Academia', icon: 'fa-dumbbell' },
+            { id: 'dentist', name: 'Clínica Odonto', icon: 'fa-tooth' },
+            { id: 'optics', name: 'Ótica', icon: 'fa-glasses' },
+            { id: 'cosmetics', name: 'Cosméticos', icon: 'fa-pump-soap' },
+            { id: 'construction', name: 'Mat. Construção', icon: 'fa-hammer' },
+            { id: 'lunchbox', name: 'Marmitaria', icon: 'fa-box-open' }
+        ];
+
+        const colorPalettes = [
+            { id: 'red-white', name: 'Vermelho & Branco', c1: '#EF4444', c2: '#FFFFFF' },
+            { id: 'black-gold', name: 'Preto & Dourado', c1: '#111827', c2: '#F59E0B' },
+            { id: 'blue-white', name: 'Azul & Branco', c1: '#3B82F6', c2: '#FFFFFF' },
+            { id: 'green-yellow', name: 'Verde & Amarelo', c1: '#10B981', c2: '#FBBF24' },
+            { id: 'orange-black', name: 'Laranja & Preto', c1: '#F97316', c2: '#111827' },
+            { id: 'pink-white', name: 'Rosa & Branco', c1: '#EC4899', c2: '#FFFFFF' },
+            { id: 'purple-silver', name: 'Roxo & Prata', c1: '#8B5CF6', c2: '#94A3B8' },
+            { id: 'brown-beige', name: 'Marrom & Bege', c1: '#78350F', c2: '#FEF3C7' },
+            { id: 'darkgreen-white', name: 'Verde Escuro', c1: '#064E3B', c2: '#FFFFFF' },
+            { id: 'navy-gold', name: 'Marinho & Dourado', c1: '#1E3A8A', c2: '#F59E0B' }
+        ];
+
+        // --- STATE ---
+        let currentStep = 1;
+        const totalSteps = 6;
+        let userData = {
+            type: null, typeName: '', typeIcon: '',
+            state: '', city: '',
+            name: '', slogan: '', address: '', info: '',
+            palette: null, paletteName: '', color1: '', color2: '',
+            theme: null,
+            phone: '', ig: '', tk: '', fb: '', yt: '', web: '',
+            images: []
+        };
+
+        // --- DOM ELEMENTS ---
+        const nextBtn = document.getElementById('next-btn');
+        const prevBtn = document.getElementById('prev-btn');
+        const progressBar = document.getElementById('progress-bar');
+        const stepIndicators = document.getElementById('step-indicators').children;
+        const themeToggleBtn = document.getElementById('theme-toggle-btn');
+
+        // --- INITIALIZATION ---
+        function init() {
+            renderBusinessGrid();
+            renderPaletteGrid();
+            setupEventListeners();
+            validateStep();
+
+            // Toggle Dark Mode
+            themeToggleBtn.addEventListener('click', () => {
+                document.documentElement.classList.toggle('dark');
+            });
+        }
+
+        // --- RENDERERS ---
+        function renderBusinessGrid() {
+            const grid = document.getElementById('business-grid');
+            grid.innerHTML = businessTypes.map(biz => `
+                <div class="selectable-card rounded-xl border border-borderLight dark:border-borderDark p-4 text-center cursor-pointer relative bg-white dark:bg-gray-800" data-type="${biz.id}" data-name="${biz.name}" data-icon="${biz.icon}">
+                    <i class="fas ${biz.icon} text-3xl mb-3 text-textMuted dark:text-textMutedDark transition-colors"></i>
+                    <h3 class="font-medium text-sm leading-tight">${biz.name}</h3>
+                    <div class="absolute top-2 right-2 w-5 h-5 rounded-full border border-gray-300 flex items-center justify-center check-icon">
+                        <i class="fas fa-check text-[10px] text-white opacity-0 transition-opacity"></i>
+                    </div>
+                </div>
+            `).join('');
+
+            grid.querySelectorAll('.selectable-card').forEach(card => {
+                card.addEventListener('click', function() {
+                    grid.querySelectorAll('.selectable-card').forEach(c => c.classList.remove('selected'));
+                    this.classList.add('selected');
+                    this.querySelector('i').classList.replace('text-textMuted', 'text-primary');
+                    
+                    userData.type = this.dataset.type;
+                    userData.typeName = this.dataset.name;
+                    userData.typeIcon = this.dataset.icon;
+                    validateStep();
+                });
+            });
+        }
+
+        function renderPaletteGrid() {
+            const grid = document.getElementById('palette-grid');
+            grid.innerHTML = colorPalettes.map(pal => `
+                <div class="selectable-card rounded-xl border border-borderLight dark:border-borderDark p-3 cursor-pointer relative bg-white dark:bg-gray-800" data-palette="${pal.id}">
+                    <div class="flex h-12 rounded-lg overflow-hidden mb-2 shadow-sm border border-borderLight dark:border-borderDark">
+                        <div class="w-1/2" style="background-color: ${pal.c1}"></div>
+                        <div class="w-1/2" style="background-color: ${pal.c2}"></div>
+                    </div>
+                    <p class="text-xs font-medium text-center truncate">${pal.name}</p>
+                </div>
+            `).join('');
+
+            grid.querySelectorAll('.selectable-card').forEach(card => {
+                card.addEventListener('click', function() {
+                    grid.querySelectorAll('.selectable-card').forEach(c => c.classList.remove('selected'));
+                    document.getElementById('custom-palette-btn').classList.remove('border-primary');
+                    document.getElementById('custom-picker-area').classList.remove('open');
+                    
+                    this.classList.add('selected');
+                    const pal = colorPalettes.find(p => p.id === this.dataset.palette);
+                    userData.palette = pal.id;
+                    userData.paletteName = pal.name;
+                    userData.color1 = pal.c1;
+                    userData.color2 = pal.c2;
+                    validateStep();
+                });
+            });
+        }
+
+        // --- EVENT LISTENERS ---
+        function setupEventListeners() {
+            // Navigation
+            nextBtn.addEventListener('click', goNext);
+            prevBtn.addEventListener('click', goPrev);
+
+            // Step 2: Location & Maps
+            const stateSelect = document.getElementById('loc-state');
+            const cityInput = document.getElementById('loc-city');
+            const mapsBtnContainer = document.getElementById('maps-btn-container');
+            const mapsBtn = document.getElementById('maps-btn');
+
+            stateSelect.addEventListener('change', (e) => {
+                userData.state = e.target.value;
+                if(userData.state) {
+                    mapsBtnContainer.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+                }
+                validateStep();
+            });
+
+            cityInput.addEventListener('input', (e) => {
+                userData.city = e.target.value;
+            });
+
+            mapsBtn.addEventListener('click', () => {
+                const query = `${userData.typeName} ${userData.city} ${userData.state}`.trim().replace(/\s+/g, '+');
+                window.open(`https://www.google.com/maps/search/${query}`, '_blank');
+            });
+
+            // Step 3: Info
+            const infoName = document.getElementById('info-name');
+            const infoSlogan = document.getElementById('info-slogan');
+            const infoAddress = document.getElementById('info-address');
+            const infoText = document.getElementById('info-text');
+            const textCounter = document.getElementById('text-counter');
+
+            infoName.addEventListener('input', (e) => {
+                userData.name = e.target.value;
+                validateStep();
+            });
+
+            infoSlogan.addEventListener('input', (e) => {
+                userData.slogan = e.target.value;
+            });
+
+            infoAddress.addEventListener('input', (e) => {
+                userData.address = e.target.value;
+            });
+
+            infoText.addEventListener('input', (e) => {
+                userData.info = e.target.value;
+                textCounter.textContent = `${e.target.value.length} / 500`;
+                if(e.target.value.length > 500) textCounter.classList.add('text-red-500');
+                else textCounter.classList.remove('text-red-500');
+            });
+
+            // Step 4: Custom Palette & Theme & Images
+            const customBtn = document.getElementById('custom-palette-btn');
+            const customArea = document.getElementById('custom-picker-area');
+            const c1Input = document.getElementById('color-primary');
+            const c2Input = document.getElementById('color-secondary');
+            const p1Prev = document.getElementById('preview-primary');
+            const p2Prev = document.getElementById('preview-secondary');
+
+            customBtn.addEventListener('click', (e) => {
+                if(e.target.closest('input')) return; // dont trigger on input click
+                document.getElementById('palette-grid').querySelectorAll('.selectable-card').forEach(c => c.classList.remove('selected'));
+                customBtn.classList.add('border-primary');
+                customArea.classList.add('open');
+                
+                userData.palette = 'custom';
+                userData.paletteName = 'Personalizada';
+                userData.color1 = c1Input.value;
+                userData.color2 = c2Input.value;
+                validateStep();
+            });
+
+            c1Input.addEventListener('input', (e) => {
+                p1Prev.style.backgroundColor = e.target.value;
+                if(userData.palette === 'custom') userData.color1 = e.target.value;
+            });
+
+            c2Input.addEventListener('input', (e) => {
+                p2Prev.style.backgroundColor = e.target.value;
+                if(userData.palette === 'custom') userData.color2 = e.target.value;
+            });
+
+            document.querySelectorAll('[data-theme]').forEach(card => {
+                card.addEventListener('click', function() {
+                    document.querySelectorAll('[data-theme]').forEach(c => c.classList.remove('selected'));
+                    this.classList.add('selected');
+                    userData.theme = this.dataset.theme;
+                    
+                    // Live theme preview
+                    if (userData.theme === 'dark') {
+                        document.documentElement.classList.add('dark');
+                    } else {
+                        document.documentElement.classList.remove('dark');
+                    }
+                    validateStep();
+                });
+            });
+
+            // Images
+            const imgArea = document.getElementById('image-links');
+            const imgCounter = document.getElementById('links-counter');
+            imgArea.addEventListener('input', (e) => {
+                const lines = e.target.value.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+                userData.images = lines.slice(0, 100);
+                imgCounter.textContent = `${userData.images.length} / 100 links`;
+                if(lines.length > 100) imgCounter.classList.add('text-red-500');
+                else imgCounter.classList.remove('text-red-500');
+            });
+
+            // Step 5: Socials, Web & Phone Mask
+            const phoneInput = document.getElementById('social-phone');
+            const phoneCheck = document.getElementById('check-phone');
+            
+            phoneInput.addEventListener('input', function(e) {
+                let val = this.value.replace(/\D/g, '');
+                if (val.length > 11) val = val.slice(0, 11);
+                
+                if (val.length > 2) val = `(${val.slice(0,2)}) ${val.slice(2)}`;
+                if (val.length > 10) val = `${val.slice(0,10)}-${val.slice(10)}`;
+                
+                this.value = val;
+                userData.phone = val;
+                
+                if(val.length >= 14) phoneCheck.classList.remove('opacity-0');
+                else phoneCheck.classList.add('opacity-0');
+                
+                validateStep();
+            });
+
+            ['ig', 'tk', 'fb', 'yt', 'web'].forEach(net => {
+                document.getElementById(`social-${net}`).addEventListener('input', (e) => {
+                    userData[net] = e.target.value.trim();
+                });
+            });
+
+            // Step 6: Generate
+            document.getElementById('generate-btn').addEventListener('click', startGenerationProcess);
+
+            // Result Actions
+            document.getElementById('copy-btn').addEventListener('click', function() {
+                const text = document.getElementById('result-text').innerText;
+                navigator.clipboard.writeText(text).then(() => {
+                    const icon = this.querySelector('i');
+                    const span = this.querySelector('span');
+                    icon.className = 'fas fa-check';
+                    span.textContent = 'Copiado!';
+                    setTimeout(() => {
+                        icon.className = 'fas fa-copy';
+                        span.textContent = 'Copiar Tudo';
+                    }, 2000);
+                });
+            });
+
+            document.getElementById('restart-btn').addEventListener('click', () => {
+                location.reload();
+            });
+        }
+
+        // --- LOGIC ---
+        function validateStep() {
+            let isValid = false;
+            switch(currentStep) {
+                case 1: isValid = !!userData.type; break;
+                case 2: isValid = !!userData.state; break;
+                case 3: isValid = !!userData.name && userData.name.trim().length > 0; break;
+                case 4: isValid = !!userData.palette && !!userData.theme; break;
+                case 5: isValid = !!userData.phone && userData.phone.length >= 14; break;
+                case 6: isValid = true; break;
+            }
+            nextBtn.disabled = !isValid;
+        }
+
+        function goNext() {
+            if (currentStep < totalSteps) {
+                document.getElementById(`step-${currentStep}`).classList.remove('active');
+                currentStep++;
+                document.getElementById(`step-${currentStep}`).classList.add('active');
+                
+                if(currentStep === totalSteps) {
+                    populateReview();
+                    nextBtn.parentElement.classList.add('hidden'); // Hide footer on review
+                } else {
+                    prevBtn.classList.remove('hidden');
+                }
+                
+                updateProgress();
+                validateStep();
+            }
+        }
+
+        function goPrev() {
+            if (currentStep > 1) {
+                document.getElementById(`step-${currentStep}`).classList.remove('active');
+                currentStep--;
+                document.getElementById(`step-${currentStep}`).classList.add('active');
+                
+                if (currentStep === 1) prevBtn.classList.add('hidden');
+                nextBtn.parentElement.classList.remove('hidden'); // Ensure footer visible
+                
+                updateProgress();
+                validateStep();
+            }
+        }
+
+        function updateProgress() {
+            const pct = (currentStep / totalSteps) * 100;
+            progressBar.style.width = `${pct}%`;
+            
+            Array.from(stepIndicators).forEach((el, idx) => {
+                if (idx < currentStep) el.classList.add('text-primary');
+                else el.classList.remove('text-primary');
+            });
+        }
+
+        function populateReview() {
+            // Biz
+            document.getElementById('rev-icon').innerHTML = `<i class="fas ${userData.typeIcon}"></i>`;
+            document.getElementById('rev-type').textContent = userData.typeName;
+            document.getElementById('rev-loc').textContent = `${userData.city ? userData.city + ' - ' : ''}${userData.state}`;
+            
+            // Info
+            document.getElementById('rev-name').textContent = userData.name;
+            document.getElementById('rev-slogan').textContent = userData.slogan ? `"${userData.slogan}"` : 'Sem slogan';
+            document.getElementById('rev-address').textContent = userData.address ? `Endereço: ${userData.address}` : '';
+
+            // Palette
+            document.getElementById('rev-color1').style.backgroundColor = userData.color1;
+            document.getElementById('rev-color2').style.backgroundColor = userData.color2;
+            document.getElementById('rev-palette-name').textContent = userData.paletteName;
+            document.getElementById('rev-theme').textContent = userData.theme === 'dark' ? 'Tema Escuro (Dark Mode)' : 'Tema Claro (Light Mode)';
+
+            // Contact
+            document.getElementById('rev-phone').textContent = userData.phone;
+            
+            if (userData.web) {
+                document.getElementById('rev-web-p').style.display = 'flex';
+                document.getElementById('rev-web').textContent = userData.web;
+            }
+
+            let socialsHtml = '';
+            if(userData.ig) socialsHtml += `<i class="fab fa-instagram" title="${userData.ig}"></i>`;
+            if(userData.tk) socialsHtml += `<i class="fab fa-tiktok" title="${userData.tk}"></i>`;
+            if(userData.fb) socialsHtml += `<i class="fab fa-facebook-f" title="${userData.fb}"></i>`;
+            if(userData.yt) socialsHtml += `<i class="fab fa-youtube" title="${userData.yt}"></i>`;
+            document.getElementById('rev-socials').innerHTML = socialsHtml || 'Sem redes sociais adicionais';
+
+            // Images
+            document.getElementById('rev-images').textContent = userData.images.length > 0 ? `${userData.images.length} link(s) de imagem adicionado(s)` : 'Nenhuma imagem fornecida.';
+        }
+
+        function getSlogan() {
+            return userData.slogan ? `O nosso lema é: "${userData.slogan}".` : '';
+        }
+
+        function generatePrompt() {
+            // Motor interno grátis de Prompt (Template Engine)
+            const markdown = `
+# BRIEFING COMPLETO PARA CRIAÇÃO DE SITE: ${userData.name.toUpperCase()}
+
+**Atue como um Web Designer Senior, Copywriter e Especialista em UX/UI.**
+Use as informações abaixo para estruturar a arquitetura visual e os textos de um site altamente conversivo. Responda simulando a entrega final da agência para o desenvolvedor.
+
+---
+
+## 1. DADOS DO NEGÓCIO
+* **Nome:** ${userData.name}
+* **Segmento:** ${userData.typeName}
+* **Localização:** ${userData.city ? userData.city + ' - ' : ''}${userData.state}
+${userData.address ? `* **Endereço Físico:** ${userData.address}` : ''}
+* **Slogan:** ${userData.slogan || 'Criar um slogan forte e persuasivo para a marca.'}
+* **Descrição Adicional:** ${userData.info || 'Negócio focado em qualidade, excelente atendimento e satisfação do cliente.'}
+
+## 2. DIRETRIZES DE IDENTIDADE VISUAL
+* **Tema Principal:** ${userData.theme === 'dark' ? 'Dark Mode (Fundo escuro profundo, elementos vibrantes, visual sofisticado e moderno)' : 'Light Mode (Fundo branco/cinza claro, visual limpo, arejado e amigável)'}.
+* **Paleta de Cores:** ${userData.paletteName}
+  - Cor Primária: \`${userData.color1}\` (Usar em botões principais, destaques e headers)
+  - Cor Secundária: \`${userData.color2}\` (Usar em hover, ícones e detalhes de contraste)
+* **Tipografia Sugerida:** Títulos impactantes (Ex: Playfair Display ou Montserrat) e corpo de texto com alta legibilidade (Ex: Inter, Roboto ou DM Sans).
+
+## 3. CONTATO E INTEGRAÇÕES
+* **WhatsApp (Principal CTA):** ${userData.phone} (Criar botão flutuante de WhatsApp em todas as páginas).
+${userData.web ? `* **Site Atual:** ${userData.web} (Manter referências positivas, se houver).` : ''}
+* **Redes Sociais a vincular:** ${userData.ig ? `  - Instagram: ${userData.ig}` : ''}
+${userData.tk ? `  - TikTok: ${userData.tk}` : ''}
+${userData.fb ? `  - Facebook: ${userData.fb}` : ''}
+${userData.yt ? `  - YouTube: ${userData.yt}` : ''}
+* **Mapa:** Incorporar Google Maps na seção de contato apontando para a localização informada.
+
+## 4. ESTRUTURA DE PÁGINAS E COPYWRITING (O QUE VOCÊ DEVE GERAR)
+
+Com base nos dados acima, **escreva os textos criativos e descreva a UI** para uma Landing Page completa dividida nas seguintes seções:
+
+1. **Hero Section (Primeira dobra):**
+   - Título Principal (H1): Crie uma headline irresistível.
+   - Subtítulo: Complemente a promessa.
+   - Botão (CTA): Focado no WhatsApp.
+2. **Sobre Nós:** - Um parágrafo humanizado contando quem é a ${userData.name}.
+3. **Serviços / Produtos:**
+   - Liste 3 a 4 serviços/produtos principais do segmento (${userData.typeName}) com breves descrições persuasivas.
+4. **Diferenciais / Por que nos escolher:**
+   - 3 motivos fortes para o cliente comprar/visitar.
+5. **Depoimentos (Prova Social):**
+   - Escreva 2 depoimentos fictícios, porém realistas, elogiando o negócio.
+6. **Rodapé (Footer):**
+   - Estrutura de links, endereço e aviso de direitos autorais.
+
+## 5. RECOMENDAÇÕES TÉCNICAS E SEO
+* **Responsividade:** O design deve priorizar Mobile-First.
+* **Animações:** Utilizar fade-ins suaves ao rolar a página e efeitos de elevação em cards (hover).
+* **SEO On-Page Sugerido:**
+  - **Meta Title:** ${userData.name} | O Melhor ${userData.typeName} em ${userData.city ? userData.city : userData.state}
+  - **Meta Description:** Conheça a ${userData.name}. Somos referência em ${userData.typeName} com altíssima qualidade. ${userData.address ? `Estamos localizados em: ${userData.address}. ` : ''}${getSlogan()} Entre em contato pelo WhatsApp e saiba mais!
+
+---
+
+${userData.images.length > 0 ? `## 6. BANCO DE IMAGENS E MÍDIA
+A plataforma construtora de sites deverá utilizar **obrigatoriamente** as imagens fornecidas nos links abaixo para compor o design visual (Hero, Sobre, Galeria, Serviços, etc.):
+
+${userData.images.map((img, i) => `* **Imagem ${i + 1}:** \`${img}\``).join('\n')}
+
+---` : ''}
+
+*Fim do Briefing. Copie este documento e utilize-o como base em geradores de site com IA (como Claude 3.5 Sonnet, ChatGPT 4o, Gemini 1.5 Pro) ou entregue para sua equipe de design.*
+`;
+            return markdown.trim();
+        }
+
+        function renderPrompt(text) {
+            // Simple markdown syntax highlighting for titles
+            let html = text.replace(/^# (.*$)/gim, '<span class="text-2xl highlight-title mt-4 mb-2 block"># $1</span>')
+                           .replace(/^## (.*$)/gim, '<span class="text-xl highlight-title mt-4 mb-2 block">## $1</span>')
+                           .replace(/^\* \*\*(.*)\*\*/gim, '<br><span class="font-bold text-gray-800 dark:text-gray-200">* $1</span>');
+            return html;
+        }
+
+        function startGenerationProcess() {
+            document.getElementById('step-6').classList.remove('active');
+            document.getElementById('wizard-header').classList.add('hidden');
+            const loading = document.getElementById('loading-screen');
+            loading.classList.remove('hidden');
+            loading.classList.add('flex');
+
+            const loadingBar = document.getElementById('loading-bar');
+            const loadingText = document.getElementById('loading-text');
+            
+            const messages = [
+                "Analisando seu segmento de negócio...",
+                "Estruturando a paleta de cores...",
+                "Criando as seções de conversão...",
+                "Refinando as chamadas para ação (CTAs)...",
+                "Otimizando sugestões de SEO...",
+                "Finalizando briefing mestre..."
+            ];
+
+            // Animate bar
+            setTimeout(() => { loadingBar.style.width = '100%'; }, 100);
+
+            // Change messages
+            let msgIdx = 0;
+            const msgInterval = setInterval(() => {
+                msgIdx++;
+                if(msgIdx < messages.length) {
+                    loadingText.textContent = messages[msgIdx];
+                }
+            }, 800);
+
+            // Finish
+            setTimeout(() => {
+                clearInterval(msgInterval);
+                loading.classList.remove('flex');
+                loading.classList.add('hidden');
+                
+                const finalPrompt = generatePrompt();
+                document.getElementById('result-text').innerHTML = renderPrompt(finalPrompt);
+                
+                document.getElementById('result-screen').classList.remove('hidden');
+                document.getElementById('result-screen').classList.add('block', 'animate-[fadeSlideIn_0.5s_forwards]');
+            }, 5000); // 5 seconds loading simulation
+        }
+
+        // Run
+        init();
+    </script>
+</body>
+</html>
